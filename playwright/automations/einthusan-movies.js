@@ -9,7 +9,8 @@
 //
 // Optional input, with the defaults:
 //   {"language": "tamil", "days": 14, "minYear": 2026, "minRating": 2.5, "download": true}
-// With "download": false it only returns the list, in a few seconds.
+// With "download": false it only returns the movies it would save, in a few seconds.
+// With "only": ["<id>"] it saves just those movies from the list, whatever their year and ratings.
 //
 // Einthusan's terms ban automated access, so the account could be blocked. Keep runs rare.
 const fs = require('node:fs');
@@ -25,12 +26,11 @@ const KEEP_FREE_BYTES = 10 * 1024 ** 3;
 const CHECKED_RATINGS = ['Storyline', 'Performance']; // the others don't suit every kind of film
 
 module.exports = async ({ page, input, signal }) => {
-  const { language = 'tamil', days = 14, minYear = 2026, minRating = 2.5, download = true } = input;
+  const { language = 'tamil', days = 14, minYear = 2026, minRating = 2.5, download = true, only } = input;
 
   await login(page, language);
   const movies = await findRecent(page, language, days);
-  if (!download) return { count: movies.length, movies };
-  return saveMovies(page, movies, { minYear, minRating, signal });
+  return saveMovies(page, movies, { minYear, minRating, download, only, signal });
 };
 
 async function login(page, language) {
@@ -125,31 +125,35 @@ async function readPage(page, language, number) {
   );
 }
 
-async function saveMovies(page, movies, { minYear, minRating, signal }) {
+async function saveMovies(page, movies, { minYear, minRating, download, only, signal }) {
   const history = readHistory();
   const wanted = [];
   const downloaded = [];
   const skipped = [];
   const notMatching = [];
   const failed = [];
+  const notFound = new Set(only);
 
   for (const movie of movies) {
     const label = `${movie.title} (${movie.year})`;
     try {
       const id = movieId(movie.url);
+      if (only && !notFound.delete(id)) continue;
       const file = targetFile(movie);
       const entry = { id, title: movie.title, year: movie.year };
       if (!history[id] && fs.existsSync(file)) remember(history, entry);
-      const reason = reasonToSkip(movie, minYear, minRating);
+      const reason = only ? null : reasonToSkip(movie, minYear, minRating);
       if (history[id]) skipped.push(label);
       else if (reason) notMatching.push({ movie: label, reason });
-      else wanted.push({ label, file, entry, url: movie.url });
+      else wanted.push({ label, file, entry, url: movie.url, ratings: movie.ratings });
     } catch (error) {
       failed.push({ movie: label, error: error.message });
     }
   }
 
-  for (const { label, file, entry, url } of wanted) {
+  for (const id of notFound) failed.push({ movie: id, error: 'No longer in the list' });
+
+  for (const { label, file, entry, url } of download ? wanted : []) {
     try {
       const size = await saveFile(await findLink(page, url), file, signal);
       remember(history, entry);
@@ -163,6 +167,10 @@ async function saveMovies(page, movies, { minYear, minRating, signal }) {
   // Fail the job, so n8n notices. Movies that did download are kept and skipped next time.
   if (failed.length) {
     throw new Error(`Downloaded ${downloaded.length}, failed ${JSON.stringify(failed)}`);
+  }
+  if (!download) {
+    const available = wanted.map(({ label, entry, ratings }) => ({ id: entry.id, movie: label, ratings }));
+    return { available, skipped, notMatching };
   }
   return { downloaded, skipped, notMatching };
 }

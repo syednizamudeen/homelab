@@ -109,7 +109,11 @@ Set `MOVIE_USER` and `MOVIE_PASS` in `.env`, then run `docker compose up -d`. In
   `{"language": "tamil", "days": 14, "minYear": 2026, "minRating": 2.5, "download": true}`
 
 It returns a `job` id straight away. `GET http://playwright:3000/jobs/<id>` shows `running`, `done` or
-`failed`. To get only the list, send `{"download": false}` and leave out `?background=1`.
+`failed`.
+
+To choose the movies yourself, first send `{"download": false}` without `?background=1`. It returns the
+matching movies under `available`, each with an `id`. Then run it in the background with
+`{"only": ["<id>"], "days": 21}` to save just those. The longer `days` leaves time to answer.
 
 Finished movies are listed in `.downloaded.json` in the movies folder and never fetched again, even if
 you delete the file. To get one again, remove its entry and its file. It always keeps 10 GB of disk
