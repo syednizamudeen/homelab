@@ -13,6 +13,7 @@ Docker stack for an old laptop (HP Pavilion 15, Intel i7, 16 GB RAM). Home netwo
 | NetAlertX | `http://LAN_IP:20211` | Devices on the WiFi |
 | Beszel | `http://LAN_IP:8090` | Laptop CPU, RAM, disk |
 | Ollama | `http://ollama:11434` from n8n | Local AI, not open to the network |
+| Playwright | `http://playwright:3000` from n8n | Browser automations, not open to the network |
 
 ## 1. Prepare the laptop
 
@@ -76,13 +77,48 @@ In Beszel, click Add System and use `/beszel_socket/beszel.sock` as the host. Pu
 in `.env`, add `agent` to `COMPOSE_PROFILES` (for example `homeassistant,agent`), then run
 `docker compose up -d`.
 
+## 6. Browser automations
+
+Each file in `playwright/automations/` is one automation. `sample-login.js` logs in to a practice
+site and returns its product list. Test it from the laptop:
+
+```bash
+docker exec n8n wget -qO- --post-data='' http://playwright:3000/run/sample-login
+```
+
+To run it from n8n, connect a **Schedule Trigger** to an **HTTP Request** node:
+
+- Method `POST`, URL `http://playwright:3000/run/sample-login`
+- Optional JSON body, such as `{"limit": 3}`. The script receives it as `input`.
+
+The data comes back in `result`. If the script fails, the node fails and shows the error.
+
+To add your own, copy the sample to a new file, such as `new-movies.js`, and call `/run/new-movies`.
+Use lowercase letters, numbers and dashes in the name. No restart needed.
+
+For a website login, put the values in `.env`, then list them under `environment` for `playwright`
+in `compose.yaml` and run `docker compose up -d`:
+
+```yaml
+MOVIE_USER: "${MOVIE_USER:?set MOVIE_USER in .env}"
+MOVIE_PASS: "${MOVIE_PASS:?set MOVIE_PASS in .env}"
+```
+
+In the script, read them as `process.env.MOVIE_USER` and `process.env.MOVIE_PASS`.
+
+Automations run one at a time and stop after 4 minutes. Space out the schedules, because n8n gives up
+after 5 minutes, including time spent waiting in the queue.
+
 ## Update
 
 ```bash
 git pull
 docker compose pull
-docker compose up -d
+docker compose up -d --build
 ```
+
+To update Playwright, change its version in both `playwright/Dockerfile` and
+`playwright/package.json`.
 
 ## Keep it home-only
 

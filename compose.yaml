@@ -37,6 +37,25 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
 
+  # Browser automations for n8n. No login of its own, so it is not published to the LAN.
+  # From n8n: POST http://playwright:3000/run/<name> runs playwright/automations/<name>.js
+  playwright:
+    build: ./playwright
+    container_name: playwright
+    restart: unless-stopped
+    init: true # cleans up leftover browser processes
+    shm_size: 1gb # Chromium crashes on heavy pages with Docker's default 64 MB
+    mem_limit: 2g
+    environment:
+      TZ: Asia/Singapore
+    volumes:
+      - ./playwright/automations:/app/automations:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+
   # http://LAN_IP:3001
   uptime-kuma:
     image: louislam/uptime-kuma:2
