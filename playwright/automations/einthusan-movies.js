@@ -32,6 +32,7 @@ module.exports = async ({ page, input, signal }) => {
   const movies = await findRecent(page, language, days);
   return saveMovies(page, movies, { minYear, minRating, download, only, signal });
 };
+Object.assign(module.exports, { readHistory, targetFile }); // for delete-movies.js
 
 async function login(page, language) {
   const { MOVIE_USER, MOVIE_PASS } = process.env;

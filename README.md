@@ -122,6 +122,16 @@ free. Einthusan's terms ban automated access, so your account could be blocked. 
 To save somewhere else, set `MOVIES_DIR` in `.env`. The folder must exist and belong to user 1000.
 Jellyfin only sees folders inside `/srv/media`.
 
+`delete-movies.js` deletes movies that `einthusan-movies.js` downloaded. Your own uploads can't be
+deleted this way.
+
+- `POST http://playwright:3000/run/delete-movies` returns the downloaded movies.
+- With `{"delete": ["Title (2026).mp4"]}` it deletes those for good. They are not downloaded again.
+
+To find watched movies, n8n needs a Jellyfin API key (**Dashboard > API Keys**), saved as a **Header
+Auth** credential: name `Authorization`, value `MediaBrowser Token="<key>"`. The key has full admin
+access, so keep it only in n8n.
+
 For another website login, add the values to `.env` and list them under `environment` for
 `playwright` in `compose.yaml`, like `MOVIE_USER`. Scripts read them as `process.env.MOVIE_USER`.
 
