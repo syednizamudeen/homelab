@@ -96,15 +96,30 @@ The data comes back in `result`. If the script fails, the node fails and shows t
 To add your own, copy the sample to a new file, such as `new-movies.js`, and call `/run/new-movies`.
 Use lowercase letters, numbers and dashes in the name. No restart needed.
 
-For a website login, put the values in `.env`, then list them under `environment` for `playwright`
-in `compose.yaml` and run `docker compose up -d`:
+`einthusan-movies.js` logs in to Einthusan, finds movies added in the last 14 days and saves the good
+ones to `/srv/media/movies` for Jellyfin, using the site's own "download now" link. Your account must
+include downloads. It only takes movies from 2026 or later with Storyline and Performance ratings of
+2.5 or more. Movies without ratings don't pass, but get another chance the next week.
 
-```yaml
-MOVIE_USER: "${MOVIE_USER:?set MOVIE_USER in .env}"
-MOVIE_PASS: "${MOVIE_PASS:?set MOVIE_PASS in .env}"
-```
+Set `MOVIE_USER` and `MOVIE_PASS` in `.env`, then run `docker compose up -d`. In n8n, connect a weekly
+**Schedule Trigger** to an **HTTP Request** node:
 
-In the script, read them as `process.env.MOVIE_USER` and `process.env.MOVIE_PASS`.
+- `POST http://playwright:3000/run/einthusan-movies?background=1`
+- Optional JSON body, with the defaults:
+  `{"language": "tamil", "days": 14, "minYear": 2026, "minRating": 2.5, "download": true}`
+
+It returns a `job` id straight away. `GET http://playwright:3000/jobs/<id>` shows `running`, `done` or
+`failed`. To get only the list, send `{"download": false}` and leave out `?background=1`.
+
+Finished movies are listed in `.downloaded.json` in the movies folder and never fetched again, even if
+you delete the file. To get one again, remove its entry and its file. It always keeps 10 GB of disk
+free. Einthusan's terms ban automated access, so your account could be blocked. Keep runs rare.
+
+To save somewhere else, set `MOVIES_DIR` in `.env`. The folder must exist and belong to user 1000.
+Jellyfin only sees folders inside `/srv/media`.
+
+For another website login, add the values to `.env` and list them under `environment` for
+`playwright` in `compose.yaml`, like `MOVIE_USER`. Scripts read them as `process.env.MOVIE_USER`.
 
 Automations run one at a time and stop after 4 minutes. Space out the schedules, because n8n gives up
 after 5 minutes, including time spent waiting in the queue.

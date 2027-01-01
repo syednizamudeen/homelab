@@ -44,12 +44,16 @@ services:
     container_name: playwright
     restart: unless-stopped
     init: true # cleans up leftover browser processes
+    user: "1000:1000" # owner of the movies folder
     shm_size: 1gb # Chromium crashes on heavy pages with Docker's default 64 MB
     mem_limit: 2g
     environment:
       TZ: Asia/Singapore
+      MOVIE_USER: "${MOVIE_USER:-}"
+      MOVIE_PASS: "${MOVIE_PASS:-}"
     volumes:
       - ./playwright/automations:/app/automations:ro
+      - "${MOVIES_DIR:-/srv/media/movies}:/movies"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
