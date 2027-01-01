@@ -76,14 +76,14 @@ async function readPage(page, language, number) {
   const url = `${SITE}/movie/results/?find=Recent&lang=${language}&page=${number}`;
   const cards = page.locator('#UIMovieSummary > ul > li');
 
-  // The site sometimes returns an empty page, so try twice.
+  // The site sometimes returns an empty page or drops the connection, so try twice.
   for (let attempt = 1; ; attempt++) {
-    await page.goto(url, { waitUntil: 'domcontentloaded' });
     try {
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
       await cards.first().waitFor({ timeout: 20_000 });
       break;
-    } catch {
-      if (attempt === 2) throw new Error(`No movies found on page ${number} (${page.url()})`);
+    } catch (error) {
+      if (attempt === 2) throw new Error(`Could not read page ${number} of the movie list: ${error.message}`);
       await page.waitForTimeout(5_000);
     }
   }
